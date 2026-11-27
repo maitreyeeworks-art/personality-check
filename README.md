@@ -107,25 +107,27 @@ logs.
 
 ## Assessment and scoring
 
-The API serves 66 original prompts from `server/data/questions.json`:
+The API serves the current original question set from `server/data/questions.json`.
+Its current distribution is:
 
-- 40 five-point Likert statements across five broad traits and five work-style traits
-  (four per dimension, including two reverse-scored items)
-- 12 paired preference prompts across four continua
-- 8 team contribution scenarios
-- 6 planning-horizon scenarios
+- 60 five-point Likert statements across five broad traits and five work-style traits
+  (six per dimension, including three reverse-scored items)
+- 16 paired preference prompts across four continua
+- 14 team contribution scenarios
+- 10 planning-horizon scenarios
 
 Scoring is server-side. Trait and preference dimensions are reported as percentages;
 preference results describe the share toward the second statement and are not combined
 into a type. Team role percentages show the share of scenario choices. Complexity is a
 self-reported planning horizon, not an ability measure. A high or low result is not good
-or bad. Stored results include `scoring_version` alongside the original answers so
-they can be recomputed after a future scoring change.
+or bad. Stored results include `scoring_version` alongside the original answers and
+computed scores. Previous question sets remain available in the admin and CSV using
+their stored scores; they are not automatically recomputed.
 
 ## Privacy and security
 
 - The consent checkbox is required before the questionnaire starts. Answers and progress
-  are kept in the respondent's browser until submission; the server stores only the
+  are kept in the browser tab's `sessionStorage` until submission; the server stores only the
   respondent's name or alias, answers, computed scores, and timestamps.
 - No analytics trackers or external font requests are used.
 - Admin passwords use bcrypt cost 12. Admin sessions use an HTTP-only, SameSite Strict
@@ -141,7 +143,8 @@ they can be recomputed after a future scoring change.
 ```text
 client/                 React, Vite, TypeScript, Router, CSS, Vitest
 server/
-  data/questions.json   Original question bank
+  data/questions.json   Current original question bank
+  data/questions.v1.json Archived question set used for legacy demo profiles
   data/migrations/      SQLite schema migration
   app.cjs               Express API, validation, authentication
   scoring.cjs           Pure scoring functions

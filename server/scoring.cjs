@@ -47,10 +47,12 @@ function scoreAnswers(questions, answers) {
     return [name, { towardB: percentage, questions: values.length }];
   }));
 
-  const totalRoleAnswers = Object.values(roles).reduce((sum, count) => sum + count, 0);
-  if (!totalRoleAnswers) throw new Error("Missing team role answers");
+  const teamQuestionCount = questions.filter(question => question.type === "teamRole").length;
+  if (!teamQuestionCount || !Object.values(roles).some(count => count > 0)) {
+    throw new Error("Missing team role answers");
+  }
   const roleShares = Object.fromEntries(ROLE_ORDER.map(role => [
-    role, round(roles[role] / totalRoleAnswers * 100)
+    role, round(roles[role] / teamQuestionCount * 100)
   ]));
   const primaryRole = ROLE_ORDER.reduce((best, role) =>
     roles[role] > roles[best] ? role : best, ROLE_ORDER[0]);

@@ -114,6 +114,9 @@ export default function SummaryCard({ result }: { result: AssessmentResult }) {
                 year: "numeric", month: "long", day: "numeric"
               })}</time>
             </p>
+            {result.questionCount !== undefined
+              ? <p className="profile-date">{result.questionCount}-question version</p>
+              : null}
           </div>
           <div className="edition-mark"><span>FIELD</span><strong>01</strong></div>
         </header>

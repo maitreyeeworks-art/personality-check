@@ -41,6 +41,7 @@ export interface AssessmentResult {
   name: string;
   createdAt: string;
   deletionRequestedAt: string | null;
+  questionCount?: number;
   scores: Scores;
   primaryRole: string;
   complexityLevel: string;

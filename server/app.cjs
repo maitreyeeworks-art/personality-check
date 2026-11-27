@@ -12,7 +12,7 @@ const { scoreAnswers } = require("./scoring.cjs");
 
 const questions = JSON.parse(fs.readFileSync(path.join(__dirname, "data", "questions.json"), "utf8"));
 const questionById = new Map(questions.map(question => [question.id, question]));
-const SCORING_VERSION = 1;
+const SCORING_VERSION = 2;
 const COOKIE_NAME = "assessment_admin";
 const UUID_SCHEMA = z.string().uuid();
 const loginSchema = z.object({
@@ -144,6 +144,7 @@ function createApp({ db, jwtSecret, clientOrigin, production = false, random = M
       name: body.name,
       createdAt,
       deletionRequestedAt: null,
+      questionCount: answerIds.length,
       scores,
       primaryRole: scores.primaryRole,
       complexityLevel: scores.complexity.label,
@@ -220,12 +221,14 @@ function createApp({ db, jwtSecret, clientOrigin, production = false, random = M
     const direction = query.order === "asc" ? "ASC" : "DESC";
     const rows = query.search
       ? db.prepare(`SELECT respondents.id, respondents.name, respondents.created_at, respondents.deletion_requested_at,
-          results.scores_json, results.primary_role, results.complexity_level, results.scoring_version
+          results.scores_json, results.primary_role, results.complexity_level, results.scoring_version,
+          (SELECT COUNT(*) FROM responses WHERE responses.respondent_id = respondents.id) AS question_count
         FROM respondents JOIN results ON results.respondent_id = respondents.id
         WHERE respondents.name LIKE ? ORDER BY ${sortColumn} ${direction}`)
         .all(`%${query.search}%`)
       : db.prepare(`SELECT respondents.id, respondents.name, respondents.created_at, respondents.deletion_requested_at,
-          results.scores_json, results.primary_role, results.complexity_level, results.scoring_version
+          results.scores_json, results.primary_role, results.complexity_level, results.scoring_version,
+          (SELECT COUNT(*) FROM responses WHERE responses.respondent_id = respondents.id) AS question_count
         FROM respondents JOIN results ON results.respondent_id = respondents.id
         ORDER BY ${sortColumn} ${direction}`).all();
     return res.json(rows.map(mapResult));
@@ -236,7 +239,8 @@ function createApp({ db, jwtSecret, clientOrigin, production = false, random = M
     const params = validated(z.object({ id: UUID_SCHEMA }), req.params, res);
     if (!params) return;
     const row = db.prepare(`SELECT respondents.id, respondents.name, respondents.created_at, respondents.deletion_requested_at,
-        results.scores_json, results.primary_role, results.complexity_level, results.scoring_version
+        results.scores_json, results.primary_role, results.complexity_level, results.scoring_version,
+        (SELECT COUNT(*) FROM responses WHERE responses.respondent_id = respondents.id) AS question_count
       FROM respondents JOIN results ON results.respondent_id = respondents.id WHERE respondents.id = ?`)
       .get(params.id);
     if (!row) return res.status(404).json({ error: "Respondent not found." });
@@ -255,11 +259,12 @@ function createApp({ db, jwtSecret, clientOrigin, production = false, random = M
   app.get("/api/admin/export.csv", requireAdmin, (req, res) => {
     if (!validateEmptyRequest(req, res)) return;
     const rows = db.prepare(`SELECT respondents.id, respondents.name, respondents.created_at,
-        results.scores_json, results.primary_role, results.complexity_level, results.scoring_version
+        results.scores_json, results.primary_role, results.complexity_level, results.scoring_version,
+        (SELECT COUNT(*) FROM responses WHERE responses.respondent_id = respondents.id) AS question_count
       FROM respondents JOIN results ON results.respondent_id = respondents.id
       ORDER BY respondents.created_at DESC`).all();
     const headers = [
-      "id", "name", "created_at", "primary_role", "complexity_level",
+      "id", "name", "created_at", "question_count", "scoring_version", "primary_role", "complexity_level",
       "Openness_percent", "Conscientiousness_percent", "Extraversion_percent",
       "Agreeableness_percent", "Emotional stability_percent", "Drive_percent",
       "Attention to detail_percent", "Stress tolerance_percent", "Cooperation_percent",
@@ -271,7 +276,8 @@ function createApp({ db, jwtSecret, clientOrigin, production = false, random = M
     for (const row of rows) {
       const scores = JSON.parse(row.scores_json);
       lines.push([
-        row.id, row.name, row.created_at, row.primary_role, row.complexity_level,
+        row.id, row.name, row.created_at, row.question_count, row.scoring_version,
+        row.primary_role, row.complexity_level,
         ...Object.values(scores.traits).map(value => value.percentage),
         ...Object.values(scores.preferences).map(value => value.towardB)
       ].map(csvCell).join(","));
@@ -295,6 +301,7 @@ function mapResult(row) {
     createdAt: row.created_at,
     deletionRequestedAt: row.deletion_requested_at,
     scores: JSON.parse(row.scores_json),
+    questionCount: row.question_count,
     primaryRole: row.primary_role,
     complexityLevel: row.complexity_level,
     scoringVersion: row.scoring_version

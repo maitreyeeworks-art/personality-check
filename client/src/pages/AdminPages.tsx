@@ -203,6 +203,7 @@ function DashboardPage({ email }: { email: string }) {
                 }} />
                 <SortHeader label="Date" column="created_at" sort={sortTendency ? "top_tendency" : sort} order={order} onSort={column => { setSortTendency(false); changeSort(column); }} />
                 <SortHeader label="Team role" column="primary_role" sort={sortTendency ? "top_tendency" : sort} order={order} onSort={column => { setSortTendency(false); changeSort(column); }} />
+                <th scope="col">Question set</th>
                 <SortHeader label="Top tendency" column="top_tendency" sort={sortTendency ? "top_tendency" : sort} order={order} onSort={() => {
                   setSortTendency(true);
                   setOrder(current => current === "asc" ? "desc" : "asc");
@@ -217,6 +218,9 @@ function DashboardPage({ email }: { email: string }) {
                     <td><Link className="respondent-link" to={`/admin/respondent/${item.id}`}>{item.name}<span aria-hidden="true"> ↗</span></Link></td>
                     <td>{new Date(item.createdAt).toLocaleDateString()}</td>
                     <td><span className="role-tag">{item.primaryRole}</span></td>
+                    <td>{item.questionCount !== undefined
+                      ? `${item.questionCount}-question version`
+                      : "Question count unavailable"}</td>
                     <td>{top ? `${top[0]} · ${top[1].percentage}%` : "—"}</td>
                     <td>{item.deletionRequestedAt ? <span className="request-tag">Deletion requested</span> : null}</td>
                   </tr>

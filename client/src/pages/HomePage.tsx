@@ -1,11 +1,24 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { getQuestions } from "../api";
 
 export default function HomePage() {
   const [name, setName] = useState(localStorage.getItem("pqa_name") ?? "");
   const [consent, setConsent] = useState(false);
   const [error, setError] = useState("");
+  const [questionCount, setQuestionCount] = useState<number | null>(null);
+  const [questionLoadError, setQuestionLoadError] = useState("");
   const navigate = useNavigate();
+
+  useEffect(() => {
+    let active = true;
+    getQuestions().then(items => {
+      if (active) setQuestionCount(items.length);
+    }).catch(reason => {
+      if (active) setQuestionLoadError(reason instanceof Error ? reason.message : "Assessment details could not be loaded.");
+    });
+    return () => { active = false; };
+  }, []);
 
   function startAssessment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -14,7 +27,9 @@ export default function HomePage() {
     if (!consent) return setError("Please read and accept the consent statement to continue.");
     localStorage.setItem("pqa_name", cleanName);
     localStorage.setItem("pqa_consent", "accepted");
-    if (!localStorage.getItem("pqa_answers")) localStorage.setItem("pqa_answers", "{}");
+    if (!sessionStorage.getItem("pqa_answers")) {
+      sessionStorage.setItem("pqa_answers", localStorage.getItem("pqa_answers") ?? "{}");
+    }
     navigate("/quiz");
   }
 
@@ -29,10 +44,11 @@ export default function HomePage() {
             Not a label. A place to start a better conversation.
           </p>
           <div className="hero__meta">
-            <span><strong>66</strong> prompts</span>
-            <span><strong>~10</strong> minutes</span>
+            <span><strong>{questionCount ?? "—"}</strong> questions</span>
+            <span>About <strong>15–20</strong> minutes</span>
             <span>Private by design</span>
           </div>
+          {questionLoadError ? <p className="form-error" role="alert">{questionLoadError}</p> : null}
         </div>
         <div className="hero__art" aria-hidden="true">
           <div className="orbit orbit--one" />
@@ -83,7 +99,7 @@ export default function HomePage() {
           <button className="button button--primary button--wide" type="submit">
             Start the assessment <span aria-hidden="true">↗</span>
           </button>
-          <p className="panel-footnote">Your answers are saved as you go, so you can safely refresh this page.</p>
+          <p className="panel-footnote">Your answers are saved in this browser tab as you go, so you can safely refresh this page.</p>
         </form>
       </section>
 

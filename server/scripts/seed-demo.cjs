@@ -4,6 +4,7 @@ const path = require("node:path");
 const { openDatabase, seedAdmin } = require("../database.cjs");
 const { questions, SCORING_VERSION } = require("../app.cjs");
 const { scoreAnswers } = require("../scoring.cjs");
+const legacyQuestions = require("../data/questions.v1.json");
 
 const names = [
   "Avery Morgan", "Casey Rivera", "Devon Patel", "Emery Johnson", "Finley Chen",
@@ -20,8 +21,8 @@ function createRandom(seed) {
   };
 }
 
-function buildAnswers(random, respondentIndex) {
-  return Object.fromEntries(questions.map((question, questionIndex) => {
+function buildAnswers(random, respondentIndex, questionSet) {
+  return Object.fromEntries(questionSet.map((question, questionIndex) => {
     if (question.type === "likert") return [question.id, 1 + Math.floor(random() * 5)];
     if (question.type === "preference") return [question.id, 1 + Math.floor(random() * 4)];
     if (question.type === "teamRole") {
@@ -50,15 +51,18 @@ const insertResult = db.prepare(
 const random = createRandom(20261116);
 const seed = db.transaction(() => {
   names.forEach((name, respondentIndex) => {
-    const answers = buildAnswers(random, respondentIndex);
-    const scores = scoreAnswers(questions, answers);
+    const usesLegacySet = respondentIndex % 2 === 0;
+    const questionSet = usesLegacySet ? legacyQuestions : questions;
+    const scoringVersion = usesLegacySet ? SCORING_VERSION - 1 : SCORING_VERSION;
+    const answers = buildAnswers(random, respondentIndex, questionSet);
+    const scores = scoreAnswers(questionSet, answers);
     const id = crypto.randomUUID();
     const createdAt = new Date(Date.now() - respondentIndex * 86_400_000).toISOString();
     insertRespondent.run(id, name, createdAt);
     for (const [questionId, answer] of Object.entries(answers)) {
       insertResponse.run(id, questionId, answer);
     }
-    insertResult.run(id, JSON.stringify(scores), scores.primaryRole, scores.complexity.label, SCORING_VERSION);
+    insertResult.run(id, JSON.stringify(scores), scores.primaryRole, scores.complexity.label, scoringVersion);
   });
 });
 seed();

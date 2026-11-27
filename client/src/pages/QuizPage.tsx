@@ -6,23 +6,30 @@ import type { AnswerValue, Question } from "../types";
 const partNames = ["", "How you tend to work", "Everyday preferences", "How you contribute", "Planning horizons"];
 
 function readSavedAnswers(): Record<string, AnswerValue> {
-  const saved = localStorage.getItem("pqa_answers");
+  const saved = sessionStorage.getItem("pqa_answers") ?? localStorage.getItem("pqa_answers");
   if (!saved) return {};
   try {
     const parsed: unknown = JSON.parse(saved);
     if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
+      sessionStorage.setItem("pqa_answers", saved);
+      localStorage.removeItem("pqa_answers");
       return parsed as Record<string, AnswerValue>;
     }
     throw new Error("Saved answers are not an object.");
   } catch {
+    sessionStorage.removeItem("pqa_answers");
     localStorage.removeItem("pqa_answers");
     return {};
   }
 }
 
 function readSavedProgress(): number {
-  const value = Number(localStorage.getItem("pqa_progress") ?? 0);
-  return Number.isInteger(value) && value >= 0 ? value : 0;
+  const saved = sessionStorage.getItem("pqa_progress") ?? localStorage.getItem("pqa_progress");
+  const value = Number(saved ?? 0);
+  const progress = Number.isInteger(value) && value >= 0 ? value : 0;
+  sessionStorage.setItem("pqa_progress", String(progress));
+  localStorage.removeItem("pqa_progress");
+  return progress;
 }
 
 export default function QuizPage() {
@@ -60,13 +67,14 @@ export default function QuizPage() {
     if (!question) return;
     const updated = { ...answers, [question.id]: value };
     setAnswers(updated);
-    localStorage.setItem("pqa_answers", JSON.stringify(updated));
+    sessionStorage.setItem("pqa_answers", JSON.stringify(updated));
     setError("");
   }
 
   function moveTo(nextIndex: number) {
     setIndex(nextIndex);
-    localStorage.setItem("pqa_progress", String(nextIndex));
+    sessionStorage.setItem("pqa_progress", String(nextIndex));
+    localStorage.removeItem("pqa_progress");
     setError("");
   }
 
@@ -87,6 +95,8 @@ export default function QuizPage() {
         answers
       });
       localStorage.setItem("pqa_result", JSON.stringify(result));
+      sessionStorage.removeItem("pqa_answers");
+      sessionStorage.removeItem("pqa_progress");
       localStorage.removeItem("pqa_answers");
       localStorage.removeItem("pqa_progress");
       navigate(`/result/${result.id}`, { replace: true });

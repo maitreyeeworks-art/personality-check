@@ -1,25 +1,17 @@
 const { scoreAnswers, band } = require("./scoring.cjs");
 
-const question = (id, type, options = {}) => ({ id, type, ...options });
-const baseQuestions = [
-  ...["Openness", "Conscientiousness", "Extraversion", "Agreeableness", "Emotional stability",
-    "Drive", "Attention to detail", "Stress tolerance", "Cooperation", "Initiative"].flatMap((trait, index) => [
-    question(`t${index}a`, "likert", { trait, reverse: false }),
-    question(`t${index}b`, "likert", { trait, reverse: true })
-  ]),
-  ...["Extraverted / Introverted", "Sensing / Intuitive", "Thinking / Feeling", "Structured / Flexible"]
-    .map((key, index) => question(`p${index}`, "preference", { key })),
-  question("r1", "teamRole"),
-  question("r2", "teamRole"),
-  question("c1", "complexity"),
-  question("c2", "complexity")
-];
+const baseQuestions = require("./data/questions.json");
 
 function answerSet({ likert = 5, preferences = 4, roles = ["Creator", "Advancer"], complexity = 4 } = {}) {
+  let roleIndex = 0;
   return Object.fromEntries(baseQuestions.map(item => {
     if (item.type === "likert") return [item.id, likert];
     if (item.type === "preference") return [item.id, preferences];
-    if (item.type === "teamRole") return [item.id, roles[item.id === "r1" ? 0 : 1]];
+    if (item.type === "teamRole") {
+      const answer = roles[roleIndex % roles.length];
+      roleIndex += 1;
+      return [item.id, answer];
+    }
     return [item.id, complexity];
   }));
 }
@@ -28,7 +20,9 @@ describe("scoreAnswers", () => {
   test("reverse scores Likert items before converting the trait mean to a percentage", () => {
     const result = scoreAnswers(baseQuestions, answerSet({ likert: 5 }));
     expect(result.traits.Openness.percentage).toBe(50);
-    expect(result.traits.Openness.questions).toBe(2);
+    expect(result.traits.Openness.questions).toBe(baseQuestions.filter(item =>
+      item.type === "likert" && item.trait === "Openness"
+    ).length);
   });
 
   test("maps preference means to percentages toward B", () => {
@@ -48,6 +42,15 @@ describe("scoreAnswers", () => {
 
   test("resolves team role ties in the documented role order", () => {
     expect(scoreAnswers(baseQuestions, answerSet()).primaryRole).toBe("Creator");
+  });
+
+  test("calculates team role percentages from the complete current question set", () => {
+    const teamQuestions = baseQuestions.filter(item => item.type === "teamRole");
+    const answers = answerSet({ roles: ["Creator", "Advancer"] });
+    const result = scoreAnswers(baseQuestions, answers);
+    const creatorPicks = teamQuestions.filter((_item, index) => index % 2 === 0).length;
+    expect(result.teamRoles.Creator).toBe(Math.round(creatorPicks / teamQuestions.length * 100));
+    expect(result.teamRoles.Advancer).toBe(Math.round((teamQuestions.length - creatorPicks) / teamQuestions.length * 100));
   });
 
   test("calculates complexity bands and the self-report note", () => {
